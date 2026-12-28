@@ -146,6 +146,7 @@ section{position:relative;height:100svh;overflow:hidden;user-select:none;-webkit
 .cd-form label{display:flex;gap:8px;align-items:center;font-size:15px}
 #cdInsta{display:none;background:#fff7e6;border:1px dashed #d99a00;padding:10px;font-size:14px}
 .cd-btn{background:var(--accent);color:#fff;padding:13px;font:inherit;font-weight:700;font-size:15px;letter-spacing:.04em;width:100%}
+.cd-done{display:none;background:#e7f3e8;border:1px solid #7fb384;padding:14px;margin-top:14px;font-size:15px;line-height:1.7;text-align:center}
 .cd-foot{text-align:center;font-size:13px;color:#5a5f66;margin-top:18px}
 </style>
 </head>
@@ -202,8 +203,9 @@ section{position:relative;height:100svh;overflow:hidden;user-select:none;-webkit
       <label><input type="radio" name="cdPay" value="cash" checked> الدفع عند الاستلام</label>
       <label><input type="radio" name="cdPay" value="insta"> انستا باي</label>
       <div id="cdInsta">حوّل على انستا باي على الرقم: <b>01287105959</b> وابعت صورة التحويل على الواتساب.</div>
-      <button class="cd-btn" type="submit">ابعت الطلب على واتساب</button>
+      <button class="cd-btn" type="submit">تأكيد الطلب</button>
     </form>
+    <div id="cdDone" class="cd-done">تم استلام طلبك، جاري التجهيز ✅<br>هنتواصل معاك لو احتجنا أي تفاصيل.</div>
   </aside>
 </div>
 <div id="cur" aria-hidden="true"></div>
@@ -449,16 +451,26 @@ layout(); lw = innerWidth; lh = innerHeight; Promise.all([firstCut, D.fonts.load
 D.fonts.ready.then(() => open === null && !mv && fillRack(cur(), 0));
 renderCart();
 const cd = $('#cartDrawer'), openCD = o => cd.classList.toggle('on', o);
-$('#openCart').onclick = () => openCD(true); $('#cdClose').onclick = () => openCD(false); $('#cdBg').onclick = () => openCD(false);
+$('#openCart').onclick = () => { $('#cdDone').style.display = 'none'; openCD(true) }; $('#cdClose').onclick = () => openCD(false); $('#cdBg').onclick = () => openCD(false);
 $('#cdItems').onclick = e => { const t = e.target; if (t.dataset.d) { const k = +t.dataset.d; cart[k].qty > 1 ? cart[k].qty-- : cart.splice(k, 1) } else if (t.dataset.u) cart[+t.dataset.u].qty++; else if (t.dataset.r) cart.splice(+t.dataset.r, 1); else return; localStorage.setItem(CART_KEY, JSON.stringify(cart)); renderCart() };
 D.querySelectorAll('input[name=cdPay]').forEach(r => r.onchange = () => { $('#cdInsta').style.display = r.value === 'insta' && r.checked ? 'block' : 'none' });
-$('#cdForm').onsubmit = e => {
-  e.preventDefault(); if (!cart.length) return;
-  const pay = D.querySelector('input[name=cdPay]:checked').value === 'cash' ? 'الدفع عند الاستلام' : 'انستا باي (01287105959)';
-  const lines = cart.map(x => `- ${G[x.i].n} | مقاس ${x.size} | عدد ${x.qty} | ${G[x.i].p * x.qty} ج.م`);
-  const total = cart.reduce((a, x) => a + G[x.i].p * x.qty, 0);
-  const msg = ['طلب جديد من Clothes hub', '', ...lines, '', `الإجمالي: ${total} ج.م`, `طريقة الدفع: ${pay}`, '', `الاسم: ${$('#cdName').value}`, `الموبايل: ${$('#cdPhone').value}`, `العنوان: ${$('#cdAddr').value}`].join('\n');
-  window.open(`https://wa.me/201287105959?text=${encodeURIComponent(msg)}`, '_blank');
+$('#cdForm').onsubmit = async e => {
+  e.preventDefault(); if (!cart.length) { alert('السلة فاضية، ضيف قطع الأول'); return }
+  if (!e.target.checkValidity()) { alert('اكتب الاسم والموبايل والعنوان'); return }
+  const btn = e.target.querySelector('.cd-btn'); btn.disabled = true; btn.textContent = 'جاري التأكيد...';
+  const data = {
+    name: $('#cdName').value, phone: $('#cdPhone').value, address: $('#cdAddr').value,
+    payment: D.querySelector('input[name=cdPay]:checked').value === 'cash' ? 'الدفع عند الاستلام' : 'انستا باي (01287105959)',
+    total: cart.reduce((a, x) => a + G[x.i].p * x.qty, 0) + ' ج.م',
+    items: cart.map(x => `${G[x.i].n} | مقاس ${x.size} | عدد ${x.qty} | ${G[x.i].p * x.qty} ج.م`).join('\n')
+  };
+  try {
+    const r = await fetch('https://formspree.io/f/mvkrlaek', {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+    if (!r.ok) throw new Error('send failed');
+    cart = []; localStorage.setItem(CART_KEY, '[]'); renderCart(); e.target.reset();
+    $('#cdInsta').style.display = 'none'; $('#cdDone').style.display = 'block';
+  } catch (err) { alert('حصلت مشكلة في تأكيد الطلب، حاول تاني.') }
+  finally { btn.disabled = false; btn.textContent = 'تأكيد الطلب'; }
 };
 })();
 
