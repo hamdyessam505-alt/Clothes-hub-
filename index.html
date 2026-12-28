@@ -465,7 +465,7 @@ $('#cdForm').onsubmit = async e => {
     items: cart.map(x => `${G[x.i].n} | مقاس ${x.size} | عدد ${x.qty} | ${G[x.i].p * x.qty} ج.م`).join('\n')
   };
   try {
-    const r = await fetch('https://formspree.io/f/mvkrlaek', {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+    const r = await fetch('https://formspree.io/f/mvkrlaeq', {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify(data)});
     if (!r.ok) throw new Error('send failed');
     cart = []; localStorage.setItem(CART_KEY, '[]'); renderCart(); e.target.reset();
     $('#cdInsta').style.display = 'none'; $('#cdDone').style.display = 'block';
